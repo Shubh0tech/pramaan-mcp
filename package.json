@@ -1,0 +1,29 @@
+{
+  "name": "pramaan-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pramaan - Evidence-First Scholarship & Welfare Eligibility Auditor (MCP)",
+  "workspaces": [
+    "mcp-server",
+    "web-app"
+  ],
+  "scripts": {
+    "demo-pack": "python demo-pack/generate_demo_pdfs.py",
+    "build": "npm run build -w mcp-server && npm run build -w web-app",
+    "start": "npm start -w mcp-server",
+    "test": "npm run demo-pack && npm run test:py && npm run test:ts",
+    "test:py": "python -m pytest tests/py -q",
+    "test:ts": "tsc -p tsconfig.tests.json && tsc -p tsconfig.tests.web.json && vitest run",
+    "typecheck": "npm run typecheck -w mcp-server",
+    "dev": "npm run dev -w web-app",
+    "start:web": "npm start -w web-app",
+    "test:report": "node scripts/test-report.mjs",
+    "audit": "python scripts/audit_repo.py",
+    "postinstall": "npm run build -w mcp-server"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

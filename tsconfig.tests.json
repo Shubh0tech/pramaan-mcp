@@ -1,0 +1,17 @@
+{
+  "extends": "./mcp-server/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "mcp-server/src/**/*.ts",
+    "tests/ts/**/*.ts"
+  ],
+  "exclude": [
+    "tests/ts/web"
+  ]
+}

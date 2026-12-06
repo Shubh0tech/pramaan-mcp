@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+__pycache__/
+.pytest_cache/
+*.log
+coverage/
+
+# Private planning document (form answers, submission plan): keep local
+Pramaan_Claude_Autonomous_Build_Pack.pdf
