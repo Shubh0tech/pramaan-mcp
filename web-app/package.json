@@ -9,7 +9,8 @@
     "dev:vite": "vite",
     "build": "npm run typecheck && vite build",
     "start": "cross-env NODE_ENV=production tsx server/bridge.ts",
-    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.server.json"
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.server.json",
+    "build:static": "tsx scripts/gen-static.ts && cross-env VITE_STATIC=1 vite build"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

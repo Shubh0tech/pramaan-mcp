@@ -11,5 +11,6 @@ export default defineConfig({
     strictPort: true,
     proxy: { "/api": `http://127.0.0.1:${bridgePort}` },
   },
-  build: { outDir: "dist", emptyOutDir: true },
+  base: process.env.VITE_STATIC === "1" ? "./" : "/",
+  build: { outDir: process.env.VITE_STATIC === "1" ? "dist-static" : "dist", emptyOutDir: true },
 });

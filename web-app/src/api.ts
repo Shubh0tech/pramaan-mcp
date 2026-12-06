@@ -1,5 +1,12 @@
 import type { AuditReport } from "../../mcp-server/src/auditor";
-import type { CorrectionPack } from "../../mcp-server/src/correction";
+import {
+  buildCorrectionPack,
+  ConfirmationError,
+  correctionPackToMarkdown,
+  PLAN_LANGS,
+  type CorrectionPack,
+  type PlanLang,
+} from "../../mcp-server/src/correction";
 
 export type TaskState = "queued" | "running" | "completed" | "failed";
 
@@ -43,7 +50,93 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Static demo build (GitHub Pages, VITE_STATIC=1): there is no server, so the bundled demo audit
+ * (real engine output, generated at build time) is replayed and the confirmation gate runs the
+ * same buildCorrectionPack code in the browser. Uploading your own PDFs needs the full app.
+ */
+const STATIC = import.meta.env.VITE_STATIC === "1";
+const staticTrace: TraceEvent[] = [];
+let staticStart = 0;
+
+function staticRecord(step: TraceStep, status: string) {
+  const at = new Date().toISOString();
+  const last = staticTrace[staticTrace.length - 1];
+  if (last && last.step === step) {
+    last.count += 1;
+    last.last_at = at;
+    last.status = status;
+  } else staticTrace.push({ step, started_at: at, last_at: at, count: 1, status });
+}
+
+async function staticData<T>(name: string): Promise<T> {
+  const res = await fetch(`static-data/${name}`);
+  if (!res.ok) throw new ApiError("STATIC_DATA_MISSING", name);
+  return (await res.json()) as T;
+}
+
+async function staticCall<T>(url: string, init?: RequestInit): Promise<T> {
+  const method = init?.method ?? "GET";
+  const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+  if (url === "/api/skills") return staticData<{ skills: SkillInfo[] }>("skills.json") as Promise<T>;
+  if (url === "/api/audits" && method === "POST") {
+    if (body.demo !== true)
+      throw new ApiError(
+        "STATIC_DEMO",
+        "This hosted demo only runs the built-in demo bundle. To audit your own PDFs, run the full app (see the GitHub README).",
+      );
+    const data = await staticData<{ files: string[] }>("audit.json");
+    staticTrace.length = 0;
+    staticStart = Date.now();
+    staticRecord("submit_audit_bundle", "queued");
+    return { task_id: "static-demo", files: data.files } as T;
+  }
+  const data = await staticData<{ files: string[]; report: AuditReport }>("audit.json");
+  if (/^\/api\/audits\/[^/]+$/.test(url) && method === "GET") {
+    const done = Date.now() - staticStart > 900;
+    staticRecord("get_audit_status", done ? "completed" : "running");
+    if (done && data.report.requires_elicitation && !staticTrace.some((e) => e.step === "elicitation")) staticRecord("elicitation", "paused");
+    return {
+      task_id: "static-demo",
+      state: done ? "completed" : "running",
+      progress: done ? 100 : 45,
+      stage: "",
+      error: null,
+      files: data.files,
+      report: done ? data.report : null,
+      trace: staticTrace.map((e) => ({ ...e })),
+    } as T;
+  }
+  if (/\/confirmation$/.test(url) && method === "POST") {
+    const lang: PlanLang = PLAN_LANGS.includes(body.lang as PlanLang) ? (body.lang as PlanLang) : "hi";
+    if (body.decision === "decline") {
+      staticRecord("elicitation", "decline");
+      staticRecord("draft_correction_pack", "DECLINED");
+      return { status: "DECLINED", message: "No confirmation given, so nothing was drafted." } as T;
+    }
+    if (body.decision !== "accept" || typeof body.confirmed_legal_name !== "string" || typeof body.include_renewal_checklist !== "boolean")
+      throw new ApiError("CONFIRMATION_REQUIRED", "Confirmation required.");
+    try {
+      const pack = buildCorrectionPack(data.report, {
+        confirmed_legal_name: body.confirmed_legal_name,
+        include_renewal_checklist: body.include_renewal_checklist,
+      });
+      staticRecord("elicitation", "accept");
+      staticRecord("draft_correction_pack", "DRAFTED");
+      return { status: "DRAFTED", pack, markdown: correctionPackToMarkdown(pack, lang) } as T;
+    } catch (e) {
+      if (e instanceof ConfirmationError) {
+        staticRecord("draft_correction_pack", e.code);
+        throw new ApiError(e.code, e.message);
+      }
+      throw e;
+    }
+  }
+  throw new ApiError("NOT_FOUND", url);
+}
+
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
+  if (STATIC) return staticCall<T>(url, init);
   const res = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },

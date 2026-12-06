@@ -55,7 +55,7 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
   const tasks = opts.tasks ?? new AuditTaskManager();
   const app = express();
   app.disable("x-powered-by");
-  app.use(express.json({ limit: "80mb" }));
+  app.use(express.json({ limit: process.env.PRAMAAN_MAX_BODY ?? "80mb" }));
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, engine: "pramaan-mcp-server" });

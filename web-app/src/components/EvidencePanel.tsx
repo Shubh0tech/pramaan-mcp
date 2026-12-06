@@ -148,7 +148,11 @@ function DocCard({
         <div className="flex shrink-0 items-center gap-3">
           {canOpen && (
             <a
-              href={`/api/demo-files/${encodeURIComponent(card.filename)}`}
+              href={
+                import.meta.env.VITE_STATIC === "1"
+                  ? `demo-files/${encodeURIComponent(card.filename)}`
+                  : `/api/demo-files/${encodeURIComponent(card.filename)}`
+              }
               target="_blank"
               rel="noreferrer"
               className="text-xs font-medium text-ink-3 underline decoration-line underline-offset-4 hover:text-accent"
