@@ -2,9 +2,14 @@
 
 **Eligible Indian students lose scholarships over a middle initial or a certificate that expires 12 days too early. Pramaan catches those traps before the officer does, and shows its evidence for every one: file, page and clause.**
 
-### Demo video
+### Try it
 
-[**Watch the 2-minute walkthrough** (`docs/Pramaan_Demo.mp4`)](docs/Pramaan_Demo.mp4): load the bundle, catch both traps, click a citation to jump to the clause, pass the confirmation gate, copy or print the affidavit, and switch between six languages.
+| | |
+|---|---|
+| **Live, no install** | [**Open in GitHub Codespaces**](https://codespaces.new/Shubh0tech/pramaan-mcp?quickstart=1). Needs a free GitHub account; the app builds in a minute or two and opens in your browser. Press *Load Demo Scholarship Bundle*. |
+| **Project page** | https://shubh0tech.github.io/pramaan-mcp/ |
+| **Demo video** | [`docs/Pramaan_Demo.mp4`](docs/Pramaan_Demo.mp4), 2 minutes: load the bundle, catch both traps, click a citation to jump to the clause, pass the confirmation gate, copy or print the affidavit, switch between six languages. |
+| **Your own always-on copy** | A `Dockerfile` and `render.yaml` are included. On Render, create a Blueprint from this repo. |
 
 ![Tests](https://img.shields.io/badge/tests-162%20passing-067647) ![MCP](https://img.shields.io/badge/MCP-Tasks%20·%20Elicitation%20·%20Skills%20·%20Uploads-C85A32) ![Data](https://img.shields.io/badge/demo%20data-100%25%20synthetic-111318)
 

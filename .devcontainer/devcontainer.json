@@ -1,0 +1,11 @@
+{
+  "name": "Pramaan",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "22" } },
+  "postCreateCommand": "pip install -r requirements.txt && npm install && python demo-pack/generate_demo_pdfs.py && npm run build",
+  "postAttachCommand": "npm run start:web",
+  "forwardPorts": [8787],
+  "portsAttributes": {
+    "8787": { "label": "Pramaan web app", "onAutoForward": "openBrowser" }
+  }
+}

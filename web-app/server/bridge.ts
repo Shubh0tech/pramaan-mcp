@@ -205,9 +205,11 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
 const invokedDirectly =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
-  const port = Number(process.env.PRAMAAN_BRIDGE_PORT ?? 8787);
+  // Local default is loopback only. Hosting (Docker, Render, Codespaces) sets PORT / PRAMAAN_BRIDGE_HOST.
+  const port = Number(process.env.PRAMAAN_BRIDGE_PORT ?? process.env.PORT ?? 8787);
+  const host = process.env.PRAMAAN_BRIDGE_HOST ?? "127.0.0.1";
   const { app } = createBridgeApp({ serveStatic: process.env.NODE_ENV === "production" });
-  app.listen(port, "127.0.0.1", () => {
-    console.log(`Pramaan bridge listening on http://127.0.0.1:${port}`);
+  app.listen(port, host, () => {
+    console.log(`Pramaan bridge listening on http://${host}:${port}`);
   });
 }

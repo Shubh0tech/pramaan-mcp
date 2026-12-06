@@ -1,12 +1,12 @@
 # Pramaan — Pre-publication Security & Privacy Audit
 
-Generated 2026-12-06 17:39 UTC by `python scripts/audit_repo.py`.
+Generated 2026-12-06 17:47 UTC by `python scripts/audit_repo.py`.
 
 **Result: CLEAN**
 
 | Check | Scope | Result |
 |---|---|---|
-| API keys and tokens (Anthropic, OpenAI, Google, GitHub, AWS, Slack, private keys, hard-coded credentials) | 67 publishable files + git history | 0 found |
+| API keys and tokens (Anthropic, OpenAI, Google, GitHub, AWS, Slack, private keys, hard-coded credentials) | 72 publishable files + git history | 0 found |
 | Secret files (`.env*`, `*.pem`, `*.key`, `credentials.json`) | file names, incl. history | 0 found |
 | Aadhaar numbers (12 digits passing the Verhoeff checksum) | text + PDF text layers | 0 found |
 | PAN numbers | text + PDF text layers | 0 found |

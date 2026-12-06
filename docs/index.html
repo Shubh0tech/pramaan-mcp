@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pramaan · Evidence-first scholarship auditor</title>
+<meta name="description" content="Pramaan checks a student's scholarship documents against the scheme rules and cites the exact file, page and clause for every finding. Six Indian languages. Try it or watch the demo.">
+<style>
+  :root{--accent:#C85A32;--ink:#111318;--ink2:#3d414b;--ink3:#6b7080;--line:#e8e6e3;--wash:#faf9f7}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,"Nirmala UI",sans-serif}
+  main{max-width:980px;margin:0 auto;padding:56px 24px 80px}
+  h1{font:600 56px/1.1 Georgia,"Iowan Old Style",serif;margin:0;letter-spacing:-.5px}
+  .tag{color:var(--accent);font-size:20px;margin:10px 0 0}
+  .lead{font-size:20px;color:var(--ink2);max-width:760px;margin:28px 0 0}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 0}
+  a.btn{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--ink)}
+  a.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  a.btn:hover{filter:brightness(.95)}
+  a.btn:focus-visible{outline:3px solid rgba(200,90,50,.35);outline-offset:2px}
+  video{width:100%;margin-top:44px;border-radius:16px;border:1px solid var(--line);background:#000}
+  h2{font:600 28px Georgia,serif;margin:56px 0 12px}
+  ul{padding-left:20px;color:var(--ink2)} li{margin:6px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--wash)}
+  .card h3{margin:0 0 6px;font-size:18px}
+  .card p{margin:0;color:var(--ink2);font-size:15.5px}
+  code{background:var(--wash);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px}
+  pre{background:var(--ink);color:#fff;border-radius:12px;padding:16px 20px;overflow:auto;font-size:14.5px}
+  footer{margin-top:64px;color:var(--ink3);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pramaan</h1>
+  <p class="tag">Evidence-first scholarship eligibility auditor</p>
+  <p class="lead">Eligible Indian students lose scholarships over a middle initial, or a certificate that expires 12 days too early. Pramaan catches those traps before the officer does, and shows its evidence for every one: file, page and clause.</p>
+
+  <div class="cta">
+    <a class="btn primary" href="https://codespaces.new/Shubh0tech/pramaan-mcp?quickstart=1">Try it live (opens in GitHub Codespaces)</a>
+    <a class="btn" href="https://github.com/Shubh0tech/pramaan-mcp">View the code on GitHub</a>
+    <a class="btn" href="Pramaan_Demo.mp4">Download the demo video</a>
+  </div>
+
+  <video controls preload="metadata" playsinline src="Pramaan_Demo.mp4">
+    Your browser can't play this video. <a href="Pramaan_Demo.mp4">Download it</a>.
+  </video>
+
+  <h2>What you can test</h2>
+  <div class="grid">
+    <div class="card"><h3>Two rejection traps</h3><p>A certificate valid only 12 days past the cutoff (the rule needs 30), and the name "Aarav S." against "Aarav Sharma".</p></div>
+    <div class="card"><h3>Click any citation</h3><p>Every badge jumps to the exact clause or field in the source document and rings it.</p></div>
+    <div class="card"><h3>Human-in-the-loop gate</h3><p>No affidavit is drafted until you confirm your legal name. Decline and nothing is produced.</p></div>
+    <div class="card"><h3>Six languages</h3><p>English, हिन्दी, தமிழ், తెలుగు, বাংলা, मराठी. Every label and action item translates.</p></div>
+    <div class="card"><h3>MCP trace</h3><p>See the live tool-call sequence and the Skills in use, with timestamps.</p></div>
+    <div class="card"><h3>Copy, print, download</h3><p>One-click Copy, a print-only-the-affidavit button, and .md / .txt downloads.</p></div>
+  </div>
+
+  <h2>How to try it in 3 steps</h2>
+  <ul>
+    <li>Click <strong>Try it live</strong> and sign in to GitHub (a free account is enough). The app builds in a minute or two and opens in a new tab.</li>
+    <li>Press <strong>Load Demo Scholarship Bundle</strong>. It uses four synthetic PDFs, so no real data is involved.</li>
+    <li>Switch language from the globe menu, click the citation badges, and pass the confirmation gate to see the action plan and affidavit.</li>
+  </ul>
+
+  <h2>Run it on your own machine</h2>
+<pre>git clone https://github.com/Shubh0tech/pramaan-mcp.git
+cd pramaan-mcp
+pip install -r requirements.txt
+npm install
+python demo-pack/generate_demo_pdfs.py
+npm run dev        # http://localhost:5173</pre>
+  <p>Needs Node 20+ and Python 3.10+. You can also upload your own PDFs. Demo data is 100% fictional.</p>
+
+  <footer>Built by Shubhanshu. The affidavit is a draft for review, not legal advice.</footer>
+</main>
+</body>
+</html>
