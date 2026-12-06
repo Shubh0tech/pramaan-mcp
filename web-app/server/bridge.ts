@@ -5,6 +5,10 @@
  * The browser's Human-in-the-Loop gate plays the role of MCP Elicitation: the correction pack
  * is only built from an explicit { decision: "accept", confirmed_legal_name,
  * include_renewal_checklist } that the user submitted.
+ *
+ * Every browser step is also written to the task's MCP trace with the MCP step it stands for
+ * (GET -> get_audit_status, the gate -> elicitation, the confirmation -> draft_correction_pack),
+ * so the viewer can show the same sequence an MCP client goes through.
  */
 
 import { existsSync } from "node:fs";
@@ -17,7 +21,10 @@ import {
   buildCorrectionPack,
   ConfirmationError,
   correctionPackToMarkdown,
+  PLAN_LANGS,
+  type PlanLang,
 } from "../../mcp-server/src/correction.js";
+import { listSkills } from "../../mcp-server/src/skills.js";
 import { AuditTaskManager, DEMO_FILES } from "../../mcp-server/src/tasks.js";
 import { saveUploads, type UploadedFile } from "../../mcp-server/src/uploads.js";
 
@@ -54,6 +61,16 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
     res.json({ ok: true, engine: "pramaan-mcp-server" });
   });
 
+  // The Skills the MCP server serves as skill:// resources.
+  app.get("/api/skills", async (_req, res, next) => {
+    try {
+      const skills = await listSkills();
+      res.json({ skills: skills.map((s) => ({ name: s.name, uri: `skill://pramaan/${s.name}/SKILL.md`, description: s.description })) });
+    } catch (e) {
+      next(e);
+    }
+  });
+
   // Start a background audit task.
   app.post("/api/audits", async (req, res, next) => {
     try {
@@ -80,11 +97,18 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
 
   // Poll a task.
   app.get("/api/audits/:id", (req, res) => {
-    const task = tasks.get(req.params.id);
-    if (!task) {
+    const id = req.params.id;
+    const seen = tasks.get(id);
+    if (!seen) {
       res.status(404).json({ error: "TASK_NOT_FOUND" });
       return;
     }
+    tasks.record(id, "get_audit_status", seen.state);
+    // A finished audit with a conflict pauses at the gate, as draft_correction_pack would.
+    if (seen.state === "completed" && seen.report?.requires_elicitation && !seen.trace.some((e) => e.step === "elicitation")) {
+      tasks.record(id, "elicitation", "paused");
+    }
+    const task = tasks.get(id)!;
     res.json({
       task_id: task.task_id,
       state: task.state,
@@ -93,6 +117,7 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
       error: task.error,
       files: task.files.map((f) => path.basename(f)),
       report: task.report,
+      trace: task.trace,
     });
   });
 
@@ -111,8 +136,12 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
       decision?: unknown;
       confirmed_legal_name?: unknown;
       include_renewal_checklist?: unknown;
+      lang?: unknown;
     };
+    const lang: PlanLang = PLAN_LANGS.includes(body.lang as PlanLang) ? (body.lang as PlanLang) : "hi";
     if (body.decision === "decline") {
+      tasks.record(task.task_id, "elicitation", "decline");
+      tasks.record(task.task_id, "draft_correction_pack", "DECLINED");
       res.json({ status: "DECLINED", message: "No confirmation given, so nothing was drafted." });
       return;
     }
@@ -124,6 +153,7 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
       return;
     }
     if (!task.report.requires_elicitation) {
+      tasks.record(task.task_id, "draft_correction_pack", "NO_CONFLICT");
       res.json({ status: "NO_CONFLICT", message: "No name or date conflict was found, so no affidavit is needed." });
       return;
     }
@@ -132,9 +162,12 @@ export function createBridgeApp(opts: BridgeOptions = {}) {
         confirmed_legal_name: body.confirmed_legal_name,
         include_renewal_checklist: body.include_renewal_checklist,
       });
-      res.json({ status: "DRAFTED", pack, markdown: correctionPackToMarkdown(pack) });
+      tasks.record(task.task_id, "elicitation", "accept");
+      tasks.record(task.task_id, "draft_correction_pack", "DRAFTED");
+      res.json({ status: "DRAFTED", pack, markdown: correctionPackToMarkdown(pack, lang) });
     } catch (e) {
       if (e instanceof ConfirmationError) {
+        tasks.record(task.task_id, "draft_correction_pack", e.code);
         res.status(422).json({ error: e.code, message: e.message });
         return;
       }

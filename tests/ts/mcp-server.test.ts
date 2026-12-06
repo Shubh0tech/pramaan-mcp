@@ -55,11 +55,11 @@ describe("Pramaan MCP server", () => {
     const skills = (await client.listResources()).resources.map((r) => r.uri).sort();
     expect(skills).toEqual([
       "skill://pramaan/cross-doc-check/SKILL.md",
-      "skill://pramaan/hindi-explainer/SKILL.md",
+      "skill://pramaan/multilingual-explainer/SKILL.md",
       "skill://pramaan/scholarship-audit/SKILL.md",
     ]);
-    const skill = await client.readResource({ uri: "skill://pramaan/hindi-explainer/SKILL.md" });
-    expect((skill.contents[0] as { text: string }).text).toContain("name: hindi-explainer");
+    const skill = await client.readResource({ uri: "skill://pramaan/multilingual-explainer/SKILL.md" });
+    expect((skill.contents[0] as { text: string }).text).toContain("name: multilingual-explainer");
   });
 
   it("runs submit -> status -> report as a background task", async () => {

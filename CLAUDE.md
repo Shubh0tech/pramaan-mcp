@@ -2,7 +2,8 @@
 
 Pramaan is an **Evidence-First Scholarship & Welfare Eligibility Auditor** for Indian
 students. It cross-verifies a student's documents against a scheme's rules and returns a
-fix plan in Hindi and English, with exact page and clause citations.
+fix plan in English, Hindi, Tamil, Telugu, Bengali and Marathi, with exact page and clause
+citations.
 
 It is a **deterministic, verifiable, human-in-the-loop MCP system**, not a generic chatbot
 wrapper. It uses four MCP capabilities: **File Uploads**, **Skills over MCP**,
@@ -15,7 +16,7 @@ uploaded PDFs ──► parser.py (PyMuPDF: per-page text + fields + clauses)
               ──► auditor.ts (deterministic: income slab, expiry buffer, name match, clause citation)
               ──► AuditReport (CRITICAL / WARNING / PASS + exact citations + requires_elicitation)
               ──► Elicitation gate (human confirms legal name + renewal checklist)
-              ──► bilingual (Hindi + English) action plan + correction affidavit DRAFT
+              ──► multilingual (en · hi · ta · te · bn · mr) action plan + correction affidavit DRAFT
 ```
 
 ## Repository structure
@@ -38,7 +39,7 @@ pramaan-mcp/
 │   └── skills/
 │       ├── scholarship-audit/SKILL.md
 │       ├── cross-doc-check/SKILL.md
-│       └── hindi-explainer/SKILL.md
+│       └── multilingual-explainer/SKILL.md
 ├── web-app/                       # Vite + React + Tailwind viewer
 └── tests/                         # 40+ Vitest + Pytest tests
 ```

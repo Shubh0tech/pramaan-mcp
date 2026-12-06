@@ -2,15 +2,13 @@
 
 **Eligible Indian students lose scholarships over a middle initial or a certificate that expires 12 days too early. Pramaan catches those traps before the officer does, and shows its evidence for every one: file, page and clause.**
 
-<!--
-  DEMO GIF SLOT (15 s). Record the web viewer, save as docs/demo.gif, then replace this
-  comment and the line below with:   ![Pramaan demo](docs/demo.gif)
--->
-> 🎬 _15-second demo GIF goes here (`docs/demo.gif`)._
+### Demo video
 
-![Tests](https://img.shields.io/badge/tests-139%20passing-067647) ![MCP](https://img.shields.io/badge/MCP-Tasks%20·%20Elicitation%20·%20Skills%20·%20Uploads-C85A32) ![Data](https://img.shields.io/badge/demo%20data-100%25%20synthetic-111318)
+[**Watch the 2-minute walkthrough** (`docs/Pramaan_Demo.mp4`)](docs/Pramaan_Demo.mp4): load the bundle, catch both traps, click a citation to jump to the clause, pass the confirmation gate, copy or print the affidavit, and switch between six languages.
 
-Pramaan (प्रमाण, "evidence") is an evidence-first scholarship and welfare eligibility auditor, built with **Claude Code** as an **MCP server** plus a browser viewer. It reads a student's PDFs, runs every rule as deterministic code, cites the exact clause it applied, and **stops to ask the student** before it drafts any affidavit, in Hindi, Hinglish or English.
+![Tests](https://img.shields.io/badge/tests-162%20passing-067647) ![MCP](https://img.shields.io/badge/MCP-Tasks%20·%20Elicitation%20·%20Skills%20·%20Uploads-C85A32) ![Data](https://img.shields.io/badge/demo%20data-100%25%20synthetic-111318)
+
+Pramaan (प्रमाण, "evidence") is an evidence-first scholarship and welfare eligibility auditor, built as an **MCP server** plus a browser viewer. It reads a student's PDFs, runs every rule as deterministic code, cites the exact clause it applied, and **stops to ask the student** before it drafts any affidavit, in English, Hindi, Tamil, Telugu, Bengali or Marathi.
 
 ---
 
@@ -23,7 +21,7 @@ Pramaan (प्रमाण, "evidence") is an evidence-first scholarship and we
 | 🟢 | Income ₹2,10,000 is within the ₹2,50,000 limit | `02_income_certificate.pdf`, Page 1 | Clause 2.1 |
 | 🟢 | CGPA 8.4 ≥ 6.0; domicile certificate valid to 2030 | marksheet p2, domicile p2 | Clauses 5.1, 3.2 |
 
-Then it pauses at the **Human-in-the-Loop gate**. The student confirms "Aarav Sharma" and ticks *Include renewal steps*, and only then does Pramaan produce a bilingual action checklist and a downloadable correction-affidavit draft.
+Then it pauses at the **Human-in-the-Loop gate**. The student confirms "Aarav Sharma" and ticks *Include renewal steps*, and only then does Pramaan produce a multilingual action checklist and a downloadable correction-affidavit draft.
 
 ---
 
@@ -40,8 +38,8 @@ flowchart LR
         MCP["index.ts<br/>MCP tools + skill resources"]
         TASKS["tasks.ts<br/>async background audit tasks"]
         AUD["auditor.ts<br/>deterministic checks<br/>income · expiry · name · merit"]
-        CORR["correction.ts<br/>bilingual plan + affidavit draft"]
-        SK[("skills/*/SKILL.md<br/>scholarship-audit<br/>cross-doc-check<br/>hindi-explainer")]
+        CORR["correction.ts<br/>multilingual plan + affidavit draft"]
+        SK[("skills/*/SKILL.md<br/>scholarship-audit<br/>cross-doc-check<br/>multilingual-explainer")]
     end
 
     PARSER["parser.py<br/>PyMuPDF: per-page text,<br/>fields, verbatim clauses"]
@@ -72,7 +70,7 @@ The browser bridge and the MCP server call **the same engine**. Neither contains
 | **File Uploads** | `submit_audit_bundle` (`files: [{filename, content_base64}]`) | PDFs are uploaded straight into the tool call, saved under sanitised names in a private temp folder, and parsed. Local `file_paths` work too. |
 | **Async / Background Tasks** | `submit_audit_bundle` → `get_audit_status` | The audit runs in the background and returns a `task_id` at once. Clients poll progress (`queued → running → completed`) and the structured report. Implemented as a task manager inside the server, so it works on any MCP client, and tested with concurrent submissions. |
 | **Elicitation** | `draft_correction_pack` | Before drafting anything, the server calls `elicitInput` with a form schema (`confirmed_legal_name`, `include_renewal_checklist`). Decline or cancel → nothing is drafted. A client without elicitation support → refused with `ELICITATION_REQUIRED`. |
-| **Skills over MCP** | `skill://pramaan/<name>/SKILL.md` resources | Three domain playbooks ship *with the server*: how to run an audit, how to explain cross-document conflicts, and how to explain results in plain Hindi/Hinglish without changing a number. |
+| **Skills over MCP** | `skill://pramaan/<name>/SKILL.md` resources | Three domain playbooks ship *with the server*: how to run an audit, how to explain cross-document conflicts, and how to explain results in six Indian languages without changing a number. |
 
 ---
 
@@ -86,7 +84,7 @@ python demo-pack/generate_demo_pdfs.py   # writes the 4 synthetic PDFs
 npm run dev                              # web viewer on http://localhost:5173
 ```
 
-Click **Load Demo Scholarship Bundle**, then use the toggle to switch between हिंदी, Hinglish and English.
+Click **Load Demo Scholarship Bundle**, then pick a language from the globe menu (English, हिन्दी, தமிழ், తెలుగు, বাংলা, मराठी). Click any citation badge on the right to jump to that clause in the source document.
 
 ### Use it from Claude Desktop
 
@@ -139,7 +137,7 @@ npm run test:report  # same, plus the production build, written to docs/TEST_RES
 npm run audit        # secrets & personal-data scan, written to docs/SECURITY_AUDIT.md
 ```
 
-**139 tests** (52 Pytest + 87 Vitest), all passing. The full list is in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md). They cover the parser and its typed errors, every auditor boundary, the MCP protocol end to end over an in-memory transport (including all elicitation outcomes), the background tasks, the web bridge, the viewer's translations, and the privacy scanner.
+**162 tests** (64 Pytest + 98 Vitest), all passing. The full list is in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md). They cover the parser and its typed errors, every auditor boundary, the MCP protocol end to end over an in-memory transport (including all elicitation outcomes), the background tasks, the web bridge, the viewer's translations, and the privacy scanner.
 
 ---
 
@@ -153,10 +151,10 @@ pramaan-mcp/
 │   ├── src/index.ts              MCP server: tools, skill resources, elicitation
 │   ├── src/tasks.ts              background task manager + Python bridge
 │   ├── src/auditor.ts            deterministic checks + AuditReport
-│   ├── src/correction.ts         bilingual action plan + affidavit draft
+│   ├── src/correction.ts         multilingual action plan + affidavit draft
 │   ├── src/uploads.ts            safe upload handling
 │   ├── src/parser.py             PyMuPDF extractor with typed errors
-│   └── skills/                   scholarship-audit · cross-doc-check · hindi-explainer
+│   └── skills/                   scholarship-audit · cross-doc-check · multilingual-explainer
 ├── web-app/                      Vite + React + Tailwind viewer, server/bridge.ts (Express)
 ├── tests/                        py/ (Pytest) · ts/ (Vitest) · fixtures/make_edge_pdfs.py
 ├── scripts/                      test-report.mjs · audit_repo.py
@@ -171,4 +169,4 @@ pramaan-mcp/
 
 ---
 
-Built with [Claude Code](https://claude.com/claude-code) on the Model Context Protocol. All names, IDs and documents in this repository are fictional.
+Built by Shubhanshu on the Model Context Protocol. All names, IDs and documents in this repository are fictional.

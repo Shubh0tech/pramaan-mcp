@@ -414,14 +414,16 @@ export function buildAuditReport(bundle: ParseBundle, opts: AuditOptions = {}): 
   const domicileCite = supports(CLAUSE_DOMICILE, (t) => /\bdomicile\b/i.test(t));
 
   if (scheme) {
-    const missing = [
-      [incomeCite, `annual income limit (Clause ${CLAUSE_INCOME})`],
-      [validityCite, `certificate validity buffer (Clause ${CLAUSE_VALIDITY})`],
-      [nameCite, `exact name match (Clause ${CLAUSE_NAME})`],
-      [meritCite, `minimum CGPA (Clause ${CLAUSE_MERIT})`],
-    ]
-      .filter(([c]) => c === UNVERIFIED)
-      .map(([, label]) => label as string);
+    const gaps = (
+      [
+        [incomeCite, CLAUSE_INCOME, `annual income limit (Clause ${CLAUSE_INCOME})`],
+        [validityCite, CLAUSE_VALIDITY, `certificate validity buffer (Clause ${CLAUSE_VALIDITY})`],
+        [nameCite, CLAUSE_NAME, `exact name match (Clause ${CLAUSE_NAME})`],
+        [meritCite, CLAUSE_MERIT, `minimum CGPA (Clause ${CLAUSE_MERIT})`],
+      ] as const
+    ).filter(([c]) => c === UNVERIFIED);
+    const missing = gaps.map(([, , label]) => label as string);
+    const missingClauses = gaps.map(([, id]) => id as string);
     if (missing.length) {
       findings.push({
         check: "DOCUMENT_PRESENCE",
@@ -433,7 +435,7 @@ export function buildAuditReport(bundle: ParseBundle, opts: AuditOptions = {}): 
         rule_citation: UNVERIFIED,
         evidence: [],
         requires_elicitation: false,
-        params: { filename: scheme.filename, missing_rules: missing },
+        params: { filename: scheme.filename, missing_rules: missing, missing_clauses: missingClauses },
       });
     }
   }
@@ -460,6 +462,7 @@ export function buildAuditReport(bundle: ParseBundle, opts: AuditOptions = {}): 
       rule_citation: UNVERIFIED,
       evidence: [],
       requires_elicitation: false,
+      params: { filename: err.filename, error_type: err.type },
     });
   }
 
@@ -491,7 +494,7 @@ export function buildAuditReport(bundle: ParseBundle, opts: AuditOptions = {}): 
       rule_citation: incomeCite,
       evidence: ev ? [ev] : [],
       requires_elicitation: false,
-      params: { income_inr: r.income_inr, limit_inr: r.limit_inr, margin_inr: r.margin_inr },
+      params: { filename: income.filename, income_inr: r.income_inr, limit_inr: r.limit_inr, margin_inr: r.margin_inr },
     });
   }
 
@@ -585,7 +588,7 @@ export function buildAuditReport(bundle: ParseBundle, opts: AuditOptions = {}): 
       rule_citation: meritCite,
       evidence: ev ? [ev] : [],
       requires_elicitation: false,
-      params: { cgpa, min_cgpa: rules.min_cgpa },
+      params: { filename: marksheet.filename, cgpa, min_cgpa: rules.min_cgpa },
     });
   }
 

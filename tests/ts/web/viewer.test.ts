@@ -58,11 +58,23 @@ describe("affidavit .txt export", () => {
 });
 
 describe("i18n", () => {
-  it("has every UI string in all three languages", () => {
+  it("has every UI string in all six languages, and no Hinglish", () => {
     const keys = Object.keys(STRINGS.en).sort();
     for (const l of LANGS) {
       expect(Object.keys(STRINGS[l.id]).sort()).toEqual(keys);
       expect(Object.values(STRINGS[l.id]).every((v) => v.trim().length > 0)).toBe(true);
+    }
+    expect(LANGS.map((l) => l.id)).toEqual(["en", "hi", "ta", "te", "bn", "mr"]);
+  });
+
+  it("leaves no English in non-English UI strings or findings", () => {
+    const allow = (s: string) => s.replace(/PDF|MCP|\.md|\.txt|\{\w+\}|\S+\.pdf|“[^”]*”/g, "");
+    for (const { id } of LANGS.filter((l) => l.id !== "en")) {
+      for (const [k, v] of Object.entries(STRINGS[id])) expect(allow(v), `${id}.${k}`).not.toMatch(/[A-Za-z]/);
+      for (const f of report().findings) {
+        const l = localizeFinding(f, id);
+        expect(allow(l.title + " " + l.detail), `${id} ${f.code}`).not.toMatch(/[A-Za-z]/);
+      }
     }
   });
 
@@ -70,12 +82,12 @@ describe("i18n", () => {
     const f = find("NEAR_EXPIRY");
     expect(localizeFinding(f, "en").detail).toContain("only 12 days");
     expect(localizeFinding(f, "hi").detail).toMatch(/केवल 12 दिन/);
-    expect(localizeFinding(f, "hinglish").detail).toContain("sirf 12 din");
-    for (const l of ["en", "hi", "hinglish"] as const) expect(localizeFinding(f, l).detail).toContain("30");
+    expect(localizeFinding(f, "ta").detail).toContain("12 நாட்கள்");
+    for (const l of LANGS) expect(localizeFinding(f, l.id).detail).toContain("30");
   });
 
   it("names both spellings in the name-drift explanation", () => {
-    for (const l of ["en", "hi", "hinglish"] as const) {
+    for (const { id: l } of LANGS) {
       const d = localizeFinding(find("NAME_DRIFT"), l).detail;
       expect(d).toContain("Aarav S.");
       expect(d).toContain("Aarav Sharma");

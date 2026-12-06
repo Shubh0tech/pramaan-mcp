@@ -7,12 +7,12 @@
  *                          audit task, returns task_id immediately
  *   get_audit_status       task_id -> progress + structured AuditReport
  *   draft_correction_pack  task_id -> MCP Elicitation gate (confirmed_legal_name,
- *                          include_renewal_checklist) -> bilingual plan + affidavit draft
+ *                          include_renewal_checklist) -> multilingual plan + affidavit draft
  * Resources
  *   skill://pramaan/<skill>/SKILL.md   the three domain Skills, served over MCP
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,9 +28,11 @@ import {
   correctionPackToMarkdown,
   type HumanConfirmation,
 } from "./correction.js";
-import { AuditTaskManager, DEMO_FILES, SKILLS_DIR } from "./tasks.js";
+import { listSkills } from "./skills.js";
+import { AuditTaskManager, DEMO_FILES } from "./tasks.js";
 import { saveUploads } from "./uploads.js";
 
+export { listSkills } from "./skills.js";
 export { safeUploadName } from "./uploads.js";
 
 export const SERVER_NAME = "pramaan";
@@ -38,27 +40,6 @@ export const SERVER_VERSION = "0.1.0";
 
 function json(data: unknown, isError = false): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }], isError };
-}
-
-async function listSkills(): Promise<{ name: string; file: string; description: string }[]> {
-  let entries: string[] = [];
-  try {
-    entries = await readdir(SKILLS_DIR);
-  } catch {
-    return [];
-  }
-  const skills = [];
-  for (const name of entries.sort()) {
-    const file = path.join(SKILLS_DIR, name, "SKILL.md");
-    try {
-      const text = await readFile(file, "utf8");
-      const desc = /^description:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? "";
-      skills.push({ name, file, description: desc });
-    } catch {
-      /* not a skill folder */
-    }
-  }
-  return skills;
 }
 
 export interface CreateServerOptions {
@@ -142,6 +123,7 @@ export async function createServer(opts: CreateServerOptions = {}) {
     async ({ task_id }) => {
       const task = tasks.get(task_id);
       if (!task) return json({ error: "TASK_NOT_FOUND", task_id }, true);
+      tasks.record(task_id, "get_audit_status", task.state);
       const summary = task.report
         ? task.report.findings
             .filter((f) => f.severity !== "PASS")
@@ -155,6 +137,7 @@ export async function createServer(opts: CreateServerOptions = {}) {
         error: task.error,
         summary,
         report: task.report,
+        trace: tasks.get(task_id)?.trace ?? [],
       });
     },
   );
@@ -166,7 +149,8 @@ export async function createServer(opts: CreateServerOptions = {}) {
       title: "Draft correction pack (requires human confirmation)",
       description:
         "After a completed audit, ask the user (MCP Elicitation) to confirm their legal name and whether " +
-        "to include income-certificate renewal steps, then return a Hindi + English action plan and a " +
+        "to include income-certificate renewal steps, then return an action plan (English, Hindi, Tamil, " +
+        "Telugu, Bengali, Marathi) and a " +
         "correction affidavit DRAFT. Produces nothing without that confirmation.",
       inputSchema: { task_id: z.string() },
     },
@@ -178,6 +162,7 @@ export async function createServer(opts: CreateServerOptions = {}) {
       }
       const report = task.report;
       if (!report.requires_elicitation) {
+        tasks.record(task_id, "draft_correction_pack", "NO_CONFLICT");
         return json({
           status: "NO_CONFLICT",
           message: "No name or date conflict was found, so no correction affidavit is needed.",
@@ -186,6 +171,7 @@ export async function createServer(opts: CreateServerOptions = {}) {
       }
 
       if (!server.server.getClientCapabilities()?.elicitation) {
+        tasks.record(task_id, "draft_correction_pack", "ELICITATION_REQUIRED");
         return json(
           {
             error: "ELICITATION_REQUIRED",
@@ -201,6 +187,7 @@ export async function createServer(opts: CreateServerOptions = {}) {
         .filter((f) => f.requires_elicitation)
         .map((f) => `• ${f.message} [${f.rule_citation === UNVERIFIED ? UNVERIFIED : formatCitation(f.rule_citation)}]`);
       const nameChoices = [...new Set(report.names_found.map((e) => String(e.value)))];
+      tasks.record(task_id, "elicitation", "paused");
       const result = await server.server.elicitInput({
         mode: "form",
         message:
@@ -226,9 +213,12 @@ export async function createServer(opts: CreateServerOptions = {}) {
         },
       });
 
+      tasks.record(task_id, "elicitation", result.action);
       if (result.action !== "accept" || !result.content) {
+        const status = result.action === "decline" ? "DECLINED" : "CANCELLED";
+        tasks.record(task_id, "draft_correction_pack", status);
         return json({
-          status: result.action === "decline" ? "DECLINED" : "CANCELLED",
+          status,
           message: "No confirmation given, so no affidavit or action plan was drafted.",
         });
       }
@@ -238,6 +228,7 @@ export async function createServer(opts: CreateServerOptions = {}) {
       };
       try {
         const pack = buildCorrectionPack(report, confirmation);
+        tasks.record(task_id, "draft_correction_pack", "DRAFTED");
         return {
           content: [
             { type: "text", text: correctionPackToMarkdown(pack) },
@@ -245,7 +236,10 @@ export async function createServer(opts: CreateServerOptions = {}) {
           ],
         };
       } catch (e) {
-        if (e instanceof ConfirmationError) return json({ error: e.code, message: e.message }, true);
+        if (e instanceof ConfirmationError) {
+          tasks.record(task_id, "draft_correction_pack", e.code);
+          return json({ error: e.code, message: e.message }, true);
+        }
         throw e;
       }
     },

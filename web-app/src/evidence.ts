@@ -24,6 +24,33 @@ export interface DocumentCard {
   status: CardStatus;
   snippets: Snippet[];
   error?: string;
+  /** Parser error type (EMPTY_PDF, CORRUPT_PDF, ...) so the UI can localise the reason. */
+  errorType?: string;
+}
+
+/** What a citation on the right panel points at on the left panel. */
+export interface EvidenceTarget {
+  filename: string;
+  kind: "clause" | "field";
+  /** clause id or field name */
+  key: string;
+  page_number: number;
+}
+
+/** Stable DOM id for a snippet, shared by the citation (right) and the evidence (left). */
+export function snippetId(t: EvidenceTarget): string {
+  return `${t.filename}|${t.kind}|${t.key}|${t.page_number}`;
+}
+
+/**
+ * Resolve a target to the most precise element that exists: the exact snippet if the card
+ * shows it, otherwise the whole document card. null if the document is not on screen.
+ */
+export function resolveTarget(cards: DocumentCard[], t: EvidenceTarget): { id: string; exact: boolean } | null {
+  const card = cards.find((c) => c.filename === t.filename);
+  if (!card) return null;
+  const hit = card.snippets.some((s) => s.kind === t.kind && s.key === t.key && s.page_number === t.page_number);
+  return hit ? { id: snippetId(t), exact: true } : { id: `doc|${t.filename}`, exact: false };
 }
 
 const RANK: Record<Severity, number> = { PASS: 0, WARNING: 1, CRITICAL: 2 };
@@ -93,7 +120,7 @@ export function buildDocumentCards(report: AuditReport): DocumentCard[] {
   }
 
   for (const e of report.parse_errors) {
-    cards.push({ filename: e.filename, doc_type: null, page_count: null, status: "UNREADABLE", snippets: [], error: e.message });
+    cards.push({ filename: e.filename, doc_type: null, page_count: null, status: "UNREADABLE", snippets: [], error: e.message, errorType: e.type });
   }
   return cards;
 }

@@ -55,16 +55,41 @@ class Doc:
             self.c.showPage()
         self.page += 1
         self.y = PAGE_H - MARGIN
+        self.c.setFillColorRGB(0, 0, 0)
         self.c.setFont("Helvetica-Bold", 14)
         self.c.drawString(MARGIN, self.y, self.title)
-        self.y -= LINE * 1.5
+        self.y -= LINE * 0.8
+        self.c.setStrokeColorRGB(0.78, 0.35, 0.2)
+        self.c.setLineWidth(1.2)
+        self.c.line(MARGIN, self.y, PAGE_W - MARGIN, self.y)
+        self.y -= LINE * 1.4
         if heading:
+            # Shaded section banner, so every page has a clear, visible heading.
+            self.c.setFillColorRGB(0.98, 0.93, 0.9)
+            self.c.rect(MARGIN, self.y - 2.5 * mm, PAGE_W - 2 * MARGIN, 8 * mm, stroke=0, fill=1)
+            self.c.setFillColorRGB(0, 0, 0)
             self.c.setFont("Helvetica-Bold", 12)
-            self.c.drawString(MARGIN, self.y, heading)
-            self.y -= LINE * 1.5
+            self.c.drawString(MARGIN + 3 * mm, self.y, heading)
+            self.y -= LINE * 1.8
         self.c.setFont("Helvetica-Oblique", 8)
         self.c.drawString(MARGIN, 12 * mm, SYNTHETIC_NOTE)
         self.c.drawRightString(PAGE_W - MARGIN, 12 * mm, f"Page {self.page} of {self.total}")
+
+    def box(self, title: str, lines: list[str], top: float) -> None:
+        """A bordered note box at a fixed position. Draw it BEFORE the clauses of a page:
+        the parser joins wrapped lines onto the preceding clause, so text drawn after the
+        last clause would leak into that clause's verbatim text."""
+        height = LINE * (len(lines) + 1.6)
+        self.c.setStrokeColorRGB(0.6, 0.6, 0.6)
+        self.c.setLineWidth(0.8)
+        self.c.rect(MARGIN, top - height, PAGE_W - 2 * MARGIN, height, stroke=1, fill=0)
+        y = top - LINE
+        self.c.setFont("Helvetica-Bold", 10)
+        self.c.drawString(MARGIN + 3 * mm, y, title)
+        self.c.setFont("Helvetica", 10)
+        for line in lines:
+            y -= LINE
+            self.c.drawString(MARGIN + 3 * mm, y, line)
 
     def para(self, text: str, bold: bool = False) -> None:
         self.c.setFont("Helvetica-Bold" if bold else BODY_FONT[0], BODY_FONT[1])
@@ -108,7 +133,18 @@ def scheme_rules(path: Path) -> None:
            "rejected during verification.")
     d.para("Clause 3.3 A domicile certificate is required to establish state of residence.")
 
-    d.new_page("Section 3: Identity and Name Matching")
+    d.new_page("Section 3: Identity, Name Matching and Academic Merit")
+    d.box(
+        "Officer's note for Section 3 (not a clause)",
+        [
+            "- Identity: the marksheet name is compared with the income certificate name.",
+            "- Merit: the CGPA is read from the latest grade statement.",
+            "- Cure: a notarised affidavit plus a corrected certificate, where available.",
+        ],
+        top=186 * mm,  # just below Clause 5.1
+    )
+    d.para("This section sets the identity and merit requirements that apply to every "
+           "applicant under this scheme.")
     d.para("Clause 4.1 The applicant's legal name must match exactly across the marksheet and "
            "the income certificate. Initials, abbreviations or spelling variations are treated "
            "as a mismatch.")

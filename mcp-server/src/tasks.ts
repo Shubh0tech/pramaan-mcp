@@ -58,6 +58,23 @@ export function runPythonParser(
 
 export type TaskState = "queued" | "running" | "completed" | "failed";
 
+/** The MCP steps of one audit, in the order a client goes through them. */
+export const TRACE_STEPS = ["submit_audit_bundle", "get_audit_status", "elicitation", "draft_correction_pack"] as const;
+export type TraceStep = (typeof TRACE_STEPS)[number];
+
+/**
+ * One step of the live MCP trace. Consecutive calls of the same step are coalesced:
+ * `count` grows and `last_at` / `status` follow the latest call.
+ */
+export interface TraceEvent {
+  step: TraceStep;
+  started_at: string;
+  last_at: string;
+  count: number;
+  /** e.g. the task state for get_audit_status, accept/decline/cancel for elicitation. */
+  status: string;
+}
+
 export interface AuditTask {
   task_id: string;
   state: TaskState;
@@ -68,6 +85,7 @@ export interface AuditTask {
   updated_at: string;
   report: AuditReport | null;
   error: string | null;
+  trace: TraceEvent[];
 }
 
 export class AuditTaskManager {
@@ -92,6 +110,7 @@ export class AuditTaskManager {
       updated_at: ts,
       report: null,
       error: null,
+      trace: [{ step: "submit_audit_bundle", started_at: ts, last_at: ts, count: 1, status: "queued" }],
     };
     this.tasks.set(task.task_id, task);
     // Defer so submit() returns the task_id before any work starts.
@@ -120,7 +139,26 @@ export class AuditTaskManager {
 
   get(taskId: string): AuditTask | undefined {
     const t = this.tasks.get(taskId);
-    return t ? { ...t } : undefined;
+    return t ? { ...t, trace: t.trace.map((e) => ({ ...e })) } : undefined;
+  }
+
+  /**
+   * Record an MCP step against a task (called by the MCP tools and by the web bridge).
+   * Returns false for an unknown task.
+   */
+  record(taskId: string, step: TraceStep, status: string): boolean {
+    const t = this.tasks.get(taskId);
+    if (!t) return false;
+    const at = this.now().toISOString();
+    const last = t.trace[t.trace.length - 1];
+    if (last && last.step === step) {
+      last.count += 1;
+      last.last_at = at;
+      last.status = status;
+    } else {
+      t.trace.push({ step, started_at: at, last_at: at, count: 1, status });
+    }
+    return true;
   }
 
   /** Resolves once the task leaves queued/running. For tests and the web bridge. */
@@ -130,6 +168,6 @@ export class AuditTaskManager {
   }
 
   list(): AuditTask[] {
-    return [...this.tasks.values()].map((t) => ({ ...t }));
+    return [...this.tasks.keys()].map((id) => this.get(id)!);
   }
 }

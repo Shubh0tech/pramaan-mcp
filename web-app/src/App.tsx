@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError, confirm, fileToBase64, getAudit, startDemoAudit, startUploadAudit, type TaskStatus } from "./api";
+import {
+  ApiError,
+  confirm,
+  fileToBase64,
+  getAudit,
+  getSkills,
+  type SkillInfo,
+  startDemoAudit,
+  startUploadAudit,
+  type TaskStatus,
+} from "./api";
 import { AuditPanel, type GateState } from "./components/AuditPanel";
-import { EvidencePanel } from "./components/EvidencePanel";
+import { EvidencePanel, type FocusRequest } from "./components/EvidencePanel";
 import { TopBar } from "./components/TopBar";
-import type { Lang } from "./i18n";
+import type { EvidenceTarget } from "./evidence";
+import { isLang, type Lang } from "./i18n";
 
 const POLL_MS = 250;
 
 function initialLang(): Lang {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem("pramaan.lang") : null;
-  return saved === "hi" || saved === "hinglish" || saved === "en" ? saved : "en";
+  // Anything unknown (including the retired "hinglish") falls back to English.
+  return isLang(saved) ? saved : "en";
 }
 
 export default function App() {
@@ -22,12 +34,23 @@ export default function App() {
   const [startError, setStartError] = useState<string | null>(null);
   const [gate, setGate] = useState<GateState>({ kind: "open" });
   const [gateError, setGateError] = useState<string | null>(null);
+  const [skills, setSkills] = useState<SkillInfo[]>([]);
+  const [focus, setFocus] = useState<FocusRequest | null>(null);
   const runId = useRef(0);
+  const focusNonce = useRef(0);
 
   useEffect(() => {
     localStorage.setItem("pramaan.lang", lang);
-    document.documentElement.lang = lang === "hi" ? "hi" : "en";
+    document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    getSkills().then(setSkills).catch(() => setSkills([]));
+  }, []);
+
+  const jumpTo = useCallback((target: EvidenceTarget) => {
+    setFocus({ target, nonce: ++focusNonce.current });
+  }, []);
 
   // Poll the background task until it settles.
   useEffect(() => {
@@ -51,6 +74,7 @@ export default function App() {
     setGate({ kind: "open" });
     setGateError(null);
     setTask(null);
+    setFocus(null);
     try {
       const res = await start();
       if (runId.current !== myRun) return;
@@ -75,7 +99,12 @@ export default function App() {
     setGate({ kind: "submitting" });
     setGateError(null);
     try {
-      const res = await confirm(task.task_id, { decision: "accept", confirmed_legal_name: name, include_renewal_checklist: renewal });
+      const res = await confirm(task.task_id, {
+        decision: "accept",
+        confirmed_legal_name: name,
+        include_renewal_checklist: renewal,
+        lang,
+      });
       if (res.status === "DRAFTED") setGate({ kind: "drafted", pack: res.pack, markdown: res.markdown });
       else setGate({ kind: "declined" });
     } catch (e) {
@@ -108,12 +137,15 @@ export default function App() {
           isDemo={isDemo}
           onFiles={uploadFiles}
           busy={busy}
+          focus={focus}
         />
         <AuditPanel
           lang={lang}
           task={task}
           gate={gate}
           gateError={gateError}
+          skills={skills}
+          onJump={jumpTo}
           onConfirm={onConfirm}
           onDecline={onDecline}
           onReopen={() => setGate({ kind: "open" })}

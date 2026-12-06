@@ -42,7 +42,7 @@ EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 MOBILE_RE = re.compile(r"(?:\+91[ -]?)\b[6-9][0-9]{9}\b|\b[6-9][0-9]{4}[ -][0-9]{5}\b")
 
 # Addresses that are fine to publish.
-EMAIL_ALLOW = re.compile(r"@(?:anthropic\.com|example\.(?:com|org|net)|[a-z0-9-]+\.test)$", re.I)
+EMAIL_ALLOW = re.compile(r"@(?:anthropic\.com|users\.noreply\.github\.com|example\.(?:com|org|net)|[a-z0-9-]+\.test)$", re.I)
 
 # Verhoeff tables: a real Aadhaar number always passes this checksum, so random
 # 12-digit runs (hashes, sizes) are not reported.
@@ -162,7 +162,7 @@ def write_report(result: dict) -> Path:
         f"| Secret files (`.env*`, `*.pem`, `*.key`, `credentials.json`) | file names, incl. history | {len(result['secret_files'])} found |",
         f"| Aadhaar numbers (12 digits passing the Verhoeff checksum) | text + PDF text layers | {sum(h.kind.startswith('Aadhaar') for h in result['hits'])} found |",
         f"| PAN numbers | text + PDF text layers | {sum(h.kind == 'PAN-format ID' for h in result['hits'])} found |",
-        f"| Email addresses (except @anthropic.com, example domains, .test) | text + PDF text layers | {sum(h.kind == 'Email address' for h in result['hits'])} found |",
+        f"| Email addresses (except @anthropic.com, GitHub noreply, example domains, .test) | text + PDF text layers | {sum(h.kind == 'Email address' for h in result['hits'])} found |",
         f"| Indian mobile numbers | text + PDF text layers | {sum(h.kind == 'Indian mobile number' for h in result['hits'])} found |",
         "",
         f"Git history: {result['commits']} commit(s) scanned."

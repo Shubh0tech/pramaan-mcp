@@ -1,9 +1,25 @@
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 
 import type { AuditReport } from "../../../mcp-server/src/auditor";
-import { buildDocumentCards, type DocumentCard, highlightParts, type Snippet } from "../evidence";
-import { docTypeLabel, fieldLabel, formatValue, type Lang, STRINGS } from "../i18n";
+import {
+  buildDocumentCards,
+  type DocumentCard,
+  type EvidenceTarget,
+  highlightParts,
+  resolveTarget,
+  type Snippet,
+  snippetId,
+} from "../evidence";
+import { docTypeLabel, fieldLabel, formatValue, type Lang, parseErrorText, STRINGS } from "../i18n";
 import { StatusBadge } from "./ui";
+
+/** A request from the right panel to show one piece of evidence. nonce re-triggers repeat clicks. */
+export interface FocusRequest {
+  target: EvidenceTarget;
+  nonce: number;
+}
+
+const FLASH_MS = 2000;
 
 const DEMO_NAMES = new Set([
   "01_scheme_rules_nsp.pdf",
@@ -19,6 +35,7 @@ export function EvidencePanel({
   isDemo,
   onFiles,
   busy,
+  focus,
 }: {
   lang: Lang;
   report: AuditReport | null;
@@ -26,6 +43,7 @@ export function EvidencePanel({
   isDemo: boolean;
   onFiles: (files: File[]) => void;
   busy: boolean;
+  focus: FocusRequest | null;
 }) {
   const t = STRINGS[lang];
   const cards: DocumentCard[] = report
@@ -33,12 +51,43 @@ export function EvidencePanel({
     : pendingFiles.map((f) => ({ filename: f, doc_type: null, page_count: null, status: "READ", snippets: [] }));
   const hasDocs = cards.length > 0;
 
+  // Click-to-highlight: scroll the cited clause/field (or its card) into view and ring it for 2 s.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [flash, setFlash] = useState<{ id: string; nonce: number } | null>(null);
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+  useEffect(() => {
+    if (!focus) return;
+    const hit = resolveTarget(cardsRef.current, focus.target);
+    if (!hit) return;
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-evidence-id="${CSS.escape(hit.id)}"]`);
+    if (!el) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    // Clear first so a repeat click on the same citation restarts the 2-second ring.
+    setFlash(null);
+    const raf = requestAnimationFrame(() => setFlash({ id: hit.id, nonce: focus.nonce }));
+    const timer = setTimeout(() => setFlash(null), FLASH_MS);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [focus]);
+
   return (
     <div className="flex min-h-0 flex-col">
       <PanelHeading title={t.evidenceTitle} sub={t.evidenceSub} count={hasDocs ? cards.length : undefined} />
-      <div className="scroll-quiet -mr-4 min-h-0 flex-1 space-y-4 overflow-y-auto pr-4 pb-10">
+      <div ref={scroller} className="scroll-quiet -mr-4 min-h-0 flex-1 space-y-4 overflow-y-auto pt-1 pr-4 pb-10 pl-1">
         {cards.map((c, i) => (
-          <DocCard key={c.filename} card={c} lang={lang} index={i} pending={!report} canOpen={isDemo && DEMO_NAMES.has(c.filename)} />
+          <DocCard
+            key={c.filename}
+            card={c}
+            lang={lang}
+            index={i}
+            pending={!report}
+            canOpen={isDemo && DEMO_NAMES.has(c.filename)}
+            flash={flash}
+          />
         ))}
         <Dropzone lang={lang} compact={hasDocs} onFiles={onFiles} disabled={busy} />
       </div>
@@ -66,18 +115,26 @@ function DocCard({
   index,
   pending,
   canOpen,
+  flash,
 }: {
   card: DocumentCard;
   lang: Lang;
   index: number;
   pending: boolean;
   canOpen: boolean;
+  flash: { id: string; nonce: number } | null;
 }) {
   const t = STRINGS[lang];
   const flaggedBorder =
     card.status === "CRITICAL" ? "border-critical/30" : card.status === "WARNING" ? "border-warning/30" : "border-line";
+  const cardId = `doc|${card.filename}`;
+  const cardFlash = flash?.id === cardId;
   return (
-    <article className={`rise rounded-2xl border bg-paper p-5 ${flaggedBorder}`} style={{ animationDelay: `${index * 60}ms` }}>
+    <article
+      data-evidence-id={cardId}
+      className={`rise cite-target scroll-my-4 rounded-2xl border bg-paper p-5 ${flaggedBorder} ${cardFlash ? "cite-flash" : ""}`}
+      style={{ animationDelay: `${index * 60}ms` }}
+    >
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold tracking-[0.12em] text-ink-3 uppercase">
@@ -103,27 +160,43 @@ function DocCard({
         </div>
       </header>
 
-      {card.error && <p className="mt-3 text-sm text-warning">{card.error}</p>}
+      {card.error && <p className="mt-3 text-sm text-warning">{parseErrorText(lang, card.errorType)}</p>}
 
       {card.snippets.length > 0 && (
         <ul className="mt-4 space-y-2.5">
-          {card.snippets.map((s) => (
-            <SnippetRow key={`${s.kind}-${s.key}-${s.page_number}`} s={s} lang={lang} />
-          ))}
+          {card.snippets.map((s) => {
+            const id = snippetId({ filename: card.filename, kind: s.kind, key: s.key, page_number: s.page_number });
+            const on = flash?.id === id;
+            return <SnippetRow key={id} id={id} s={s} lang={lang} flash={on} />;
+          })}
         </ul>
       )}
     </article>
   );
 }
 
-function SnippetRow({ s, lang }: { s: Snippet; lang: Lang }) {
+function SnippetRow({ id, s, lang, flash }: { id: string; s: Snippet; lang: Lang; flash: boolean }) {
+  const t = STRINGS[lang];
   const bar = !s.flagged ? "border-line" : s.severity === "CRITICAL" ? "border-critical" : "border-warning";
-  const label = s.kind === "clause" ? `Clause ${s.key}, Page ${s.page_number}` : `Page ${s.page_number} · ${fieldLabel(lang, s.key)}`;
+  const label =
+    s.kind === "clause"
+      ? `${t.clause} ${s.key} · ${t.page} ${s.page_number}`
+      : `${t.page} ${s.page_number} · ${fieldLabel(lang, s.key)}`;
   return (
-    <li className={`rounded-r-lg border-l-[3px] py-1.5 pl-3.5 ${bar} ${s.flagged ? "bg-wash" : ""}`}>
-      <p className={`font-mono text-[11px] font-semibold ${s.flagged ? "text-accent-dark" : "text-ink-3"}`}>{label}</p>
+    <li
+      data-evidence-id={id}
+      className={`scroll-my-6 rounded-r-lg border-l-[3px] py-1.5 pr-2 pl-3.5 ${bar} cite-target ${s.flagged || flash ? "bg-wash" : ""} ${flash ? "cite-flash" : ""}`}
+    >
+      <p className={`font-mono text-[11px] font-semibold ${s.flagged ? "text-accent-dark" : "text-ink-3"}`}>
+        {label}
+        {s.kind === "clause" && (
+          <span className="ml-2 rounded bg-ink/5 px-1.5 py-px font-sans text-[10px] font-medium tracking-wide text-ink-3">
+            {t.verbatimQuote}
+          </span>
+        )}
+      </p>
       {s.kind === "clause" ? (
-        <p className="mt-0.5 text-[13.5px] leading-relaxed text-ink-2">
+        <p className="mt-0.5 text-[13.5px] leading-relaxed text-ink-2" lang="en">
           {highlightParts(s.text).map((p, i) =>
             p.hit && s.flagged ? (
               <mark key={i} className="rounded bg-accent/15 px-0.5 font-medium text-ink">

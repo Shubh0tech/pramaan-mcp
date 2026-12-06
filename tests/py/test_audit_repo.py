@@ -63,6 +63,10 @@ def test_detects_pan_email_and_mobile():
     assert "Indian mobile number" in kinds("call +91 " + "98765" + "43210")
 
 
+def test_allows_github_noreply_addresses():
+    assert kinds("Author: Dev <12345+someone" + "@users.noreply.github.com>") == set()
+
+
 def test_allows_safe_emails_and_demo_ids():
     text = "Co-Authored-By: Claude <noreply" + "@anthropic.com>\nCertificate No: INC-DEMO-2026-004417\nRoll No: DEMO22F1000417"
     assert kinds(text) == set()

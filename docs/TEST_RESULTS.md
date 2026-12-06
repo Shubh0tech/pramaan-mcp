@@ -1,19 +1,19 @@
 # Pramaan — Test Results
 
-Generated 2026-12-06 08:02 UTC by `npm run test:report` on Node v24.18.1, win32.
+Generated 2026-12-06 17:39 UTC by `npm run test:report` on Node v24.18.1, win32.
 
 | Suite | Passed | Failed |
 |---|---:|---:|
-| Pytest (parser, demo pack, edge-case PDFs) | 52 | 0 |
-| Vitest (auditor, MCP server, tasks, edge cases, web bridge, viewer) | 87 | 0 |
-| **Total** | **139** | **0** |
+| Pytest (parser, demo pack, edge-case PDFs) | 64 | 0 |
+| Vitest (auditor, MCP server, tasks, edge cases, web bridge, viewer) | 98 | 0 |
+| **Total** | **162** | **0** |
 
 - Type checks (tests + web): pass
 - Production build (MCP server + web app): pass
 
 ## Every test
 
-### `tests/py/test_audit_repo.py` (15)
+### `tests/py/test_audit_repo.py` (16)
 
 - ✅ test_detects_secrets[anthropic]
 - ✅ test_detects_secrets[google]
@@ -23,6 +23,7 @@ Generated 2026-12-06 08:02 UTC by `npm run test:report` on Node v24.18.1, win32.
 - ✅ test_detects_secrets[hardcoded]
 - ✅ test_detects_checksum_valid_aadhaar_but_not_random_digits
 - ✅ test_detects_pan_email_and_mobile
+- ✅ test_allows_github_noreply_addresses
 - ✅ test_allows_safe_emails_and_demo_ids
 - ✅ test_flags_secret_file_names[.env]
 - ✅ test_flags_secret_file_names[web-app/.env.local]
@@ -30,6 +31,20 @@ Generated 2026-12-06 08:02 UTC by `npm run test:report` on Node v24.18.1, win32.
 - ✅ test_flags_secret_file_names[id_rsa]
 - ✅ test_flags_secret_file_names[credentials.json]
 - ✅ test_repository_is_clean
+
+### `tests/py/test_demo_pack_pages.py` (11)
+
+- ✅ test_no_demo_page_is_blank[01_scheme_rules_nsp.pdf]
+- ✅ test_no_demo_page_is_blank[02_income_certificate.pdf]
+- ✅ test_no_demo_page_is_blank[03_marksheet_iitm.pdf]
+- ✅ test_no_demo_page_is_blank[04_domicile_cert.pdf]
+- ✅ test_scheme_page_3_has_section_3_clauses
+- ✅ test_cited_clauses_are_on_the_cited_page[2.1-1-must not exceed INR 250,000]
+- ✅ test_cited_clauses_are_on_the_cited_page[3.2-2-at least 30 days beyond]
+- ✅ test_cited_clauses_are_on_the_cited_page[3.3-2-domicile certificate]
+- ✅ test_cited_clauses_are_on_the_cited_page[4.1-3-must match exactly]
+- ✅ test_cited_clauses_are_on_the_cited_page[5.1-3-minimum CGPA of 6.0]
+- ✅ test_note_box_does_not_leak_into_clause_text
 
 ### `tests/py/test_edge_cases.py` (7)
 
@@ -113,11 +128,14 @@ Generated 2026-12-06 08:02 UTC by `npm run test:report` on Node v24.18.1, win32.
 - ✅ buildAuditReport › flags a missing income certificate and over-limit income as CRITICAL
 - ✅ buildAuditReport › turns unreadable files into warnings and keeps auditing the rest
 
-### `tests/ts/correction.test.ts` (6)
+### `tests/ts/correction.test.ts` (9)
 
 - ✅ correction pack › refuses an empty confirmed name
 - ✅ correction pack › refuses a name that no uploaded document contains
-- ✅ correction pack › drafts a bilingual plan and affidavit grounded in the cited clauses
+- ✅ correction pack › drafts a six-language plan and affidavit grounded in the cited clauses
+- ✅ correction pack › writes no English words into the non-English action items
+- ✅ correction pack › uses the page word of each language inside action items
+- ✅ correction pack › exports Markdown in English plus the chosen language
 - ✅ correction pack › omits the renewal checklist when the human unticks it
 - ✅ correction pack › does not invent personal details: unknown fields stay blank
 - ✅ correction pack › produces no affidavit when there is no name conflict
@@ -168,7 +186,17 @@ Generated 2026-12-06 08:02 UTC by `npm run test:report` on Node v24.18.1, win32.
 - ✅ web bridge with the real parser › serves the demo PDF and audits uploads end to end
 - ✅ web bridge with the real parser › keeps a clean bundle free of elicitation
 
-### `tests/ts/web/viewer.test.ts` (11)
+### `tests/ts/web/trace.test.ts` (7)
+
+- ✅ MCP trace (engine) › records submit, coalesces repeated status polls, then the gate and draft
+- ✅ MCP trace (engine) › keeps traces separate between concurrent tasks
+- ✅ MCP trace (bridge) and skills endpoint › shows the four MCP steps in order as the browser walks through the gate
+- ✅ MCP trace (bridge) and skills endpoint › serves the three skills
+- ✅ MCP trace (bridge) and skills endpoint › accepts any of the six languages for the plan export and ignores unknown ones
+- ✅ task stage and citation targets › never shows the engine's English stage text in other languages
+- ✅ task stage and citation targets › resolves a citation to the exact snippet, or to its document card
+
+### `tests/ts/web/viewer.test.ts` (12)
 
 - ✅ evidence cards › gives each document a status from the findings that use it
 - ✅ evidence cards › flags only the outlier spelling, not the documents that agree
@@ -176,7 +204,8 @@ Generated 2026-12-06 08:02 UTC by `npm run test:report` on Node v24.18.1, win32.
 - ✅ evidence cards › adds an unreadable card for each parse error
 - ✅ evidence cards › highlights the numbers a rule depends on
 - ✅ affidavit .txt export › strips Markdown syntax but keeps every word
-- ✅ i18n › has every UI string in all three languages
+- ✅ i18n › has every UI string in all six languages, and no Hinglish
+- ✅ i18n › leaves no English in non-English UI strings or findings
 - ✅ i18n › localises the expiry trap with the engine's numbers, in all languages
 - ✅ i18n › names both spellings in the name-drift explanation
 - ✅ i18n › falls back to the engine's English message instead of inventing numbers

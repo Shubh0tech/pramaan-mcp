@@ -3,6 +3,22 @@ import type { CorrectionPack } from "../../mcp-server/src/correction";
 
 export type TaskState = "queued" | "running" | "completed" | "failed";
 
+/** Mirrors TraceEvent in mcp-server/src/tasks.ts (kept here so the browser bundle has no Node types). */
+export type TraceStep = "submit_audit_bundle" | "get_audit_status" | "elicitation" | "draft_correction_pack";
+export interface TraceEvent {
+  step: TraceStep;
+  started_at: string;
+  last_at: string;
+  count: number;
+  status: string;
+}
+
+export interface SkillInfo {
+  name: string;
+  uri: string;
+  description: string;
+}
+
 export interface TaskStatus {
   task_id: string;
   state: TaskState;
@@ -11,6 +27,7 @@ export interface TaskStatus {
   error: string | null;
   files: string[];
   report: AuditReport | null;
+  trace?: TraceEvent[];
 }
 
 export type ConfirmationResult =
@@ -44,9 +61,13 @@ export const startUploadAudit = (files: { filename: string; content_base64: stri
 
 export const getAudit = (id: string) => call<TaskStatus>(`/api/audits/${encodeURIComponent(id)}`);
 
+export const getSkills = () => call<{ skills: SkillInfo[] }>("/api/skills").then((r) => r.skills);
+
 export const confirm = (
   id: string,
-  body: { decision: "accept"; confirmed_legal_name: string; include_renewal_checklist: boolean } | { decision: "decline" },
+  body:
+    | { decision: "accept"; confirmed_legal_name: string; include_renewal_checklist: boolean; lang?: string }
+    | { decision: "decline" },
 ) =>
   call<ConfirmationResult>(`/api/audits/${encodeURIComponent(id)}/confirmation`, {
     method: "POST",
@@ -72,6 +93,46 @@ export function downloadText(filename: string, text: string, mime = "text/markdo
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Copy text to the clipboard; falls back to a hidden textarea where the async API is blocked. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Print only the affidavit (see the print-affidavit rules in index.css). */
+export function printAffidavit(): void {
+  const root = document.documentElement;
+  const done = () => {
+    root.classList.remove("print-affidavit");
+    window.removeEventListener("afterprint", done);
+  };
+  root.classList.add("print-affidavit");
+  window.addEventListener("afterprint", done);
+  window.print();
+  // Some browsers never fire afterprint (or print() returns at once): clean up anyway.
+  setTimeout(done, 1500);
 }
 
 /** Markdown -> plain text for the .txt download. */
